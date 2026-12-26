@@ -7,6 +7,7 @@ import (
 	"log"
 
 	"github.com/grinway/aicommon/internal/llm"
+	"github.com/grinway/aicommon/internal/reqprocessor"
 	t "github.com/grinway/aicommon/internal/tool"
 )
 
@@ -79,4 +80,8 @@ func (a *Agent) RegisterTools(tools ...t.Tool) {
 
 		t.Tools[tool.Name()] = tool
 	}
+}
+
+func (a *Agent) RegisterRequestProcessors(processors ...reqprocessor.RequestProcessor) {
+	reqprocessor.Register(processors...)
 }

@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/grinway/aicommon/internal/llm"
+	"github.com/grinway/aicommon/internal/reqprocessor"
 	t "github.com/grinway/aicommon/internal/tool"
 )
 
@@ -44,6 +45,10 @@ func (a *Agent) nextMessage(ctx context.Context, conversationHistory []llm.Messa
 	}
 
 	req.Header.Set("Content-Type", "application/json")
+
+	for _, requestProcessor := range reqprocessor.GetRequestProcessors() {
+		requestProcessor.ProcessRequest(req)
+	}
 
 	response, err := a.Client.Do(req)
 	if err != nil {
