@@ -5,3 +5,4 @@ import (
 )
 
 type TimeAwareAITool = aicommon.TimeAwareAITool
+type AuthRequestProcessor = aicommon.AuthRequestProcessor

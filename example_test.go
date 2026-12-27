@@ -24,7 +24,23 @@ func ExampleAgent_Run() {
 		Temperature: 0.4,
 	})
 
-	agent.RegisterTools(TimeAwareAITool{})
+	// TOOLS
+	err := agent.RegisterTools(
+		TimeAwareAITool{},
+	)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	// REQUEST PROCESSORS
+	err = agent.RegisterRequestProcessors(
+		AuthRequestProcessor("secret-llm-access-key"),
+	)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
 
 	resp, err := agent.Run(
 		context.Background(),
@@ -37,5 +53,6 @@ func ExampleAgent_Run() {
 		return
 	}
 
+	fmt.Println("SUCCESS")
 	fmt.Println(resp)
 }

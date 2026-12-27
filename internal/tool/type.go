@@ -1,18 +1,6 @@
 package tool
 
-import (
-	"context"
-	"encoding/json"
-)
-
-type Tool interface {
-	Name() string
-	Description() string
-	Parameters() map[string]any
-
-	Exec(ctx context.Context, args json.RawMessage) (string, error)
-}
-
+// ToolCall and FunctionCall represent tool-call data returned by the LLM API.
 type ToolCall struct {
 	ID       string       `json:"id"`
 	Type     string       `json:"type"`

@@ -9,8 +9,6 @@ import (
 	"net/http"
 
 	"github.com/grinway/aicommon/internal/llm"
-	"github.com/grinway/aicommon/internal/reqprocessor"
-	t "github.com/grinway/aicommon/internal/tool"
 )
 
 func (a *Agent) nextMessage(ctx context.Context, conversationHistory []llm.Message) (llm.Message, error) {
@@ -25,71 +23,65 @@ func (a *Agent) nextMessage(ctx context.Context, conversationHistory []llm.Messa
 		"tools":       a.toolDefinitions(),
 		"tool_choice": toolChoice,
 		"temperature": a.Temperature,
-		"stream":      a.Stream,
+		"stream":      false,
 	}
 
 	rawPayload, err := json.Marshal(payload)
 	if err != nil {
-		return llm.Message{}, err
+		return llm.Message{}, fmt.Errorf("%w: %w", MarshalLLMRequestErr, err)
 	}
-	body := bytes.NewReader(rawPayload)
 
 	req, err := http.NewRequestWithContext(
 		ctx,
 		http.MethodPost,
 		a.URL,
-		body,
+		bytes.NewReader(rawPayload),
 	)
-	if nil != err {
-		return llm.Message{}, err
+	if err != nil {
+		return llm.Message{}, fmt.Errorf("%w: %w", CreateLLMRequestErr, err)
 	}
 
 	req.Header.Set("Content-Type", "application/json")
 
-	for _, requestProcessor := range reqprocessor.GetRequestProcessors() {
+	for _, requestProcessor := range a.requestProcessorsSnapshot() {
 		requestProcessor.ProcessRequest(req)
 	}
 
 	response, err := a.Client.Do(req)
 	if err != nil {
-		return llm.Message{}, err
+		return llm.Message{}, fmt.Errorf("%w: %w", SendLLMRequestErr, err)
 	}
 	defer response.Body.Close()
 
-	if http.StatusOK != response.StatusCode {
-		body, err := io.ReadAll(response.Body)
-		if nil != err {
-			return llm.Message{}, fmt.Errorf("%w: http response status code '%s'", llmErr, response.Status)
+	if response.StatusCode != http.StatusOK {
+		responseBody, readErr := io.ReadAll(response.Body)
+		if readErr != nil {
+			return llm.Message{}, fmt.Errorf(
+				"%w: HTTP status %q",
+				LLMErr,
+				response.Status,
+			)
 		}
-		return llm.Message{}, fmt.Errorf("%w: http response status code '%s' | %s", llmErr, response.Status, body)
+		return llm.Message{}, fmt.Errorf(
+			"%w: HTTP status %q | %s",
+			LLMErr,
+			response.Status,
+			responseBody,
+		)
 	}
 
-	choicesList := llm.Choices{}
-	if err = json.NewDecoder(response.Body).Decode(&choicesList); nil != err {
-		return llm.Message{}, err
+	var choicesList llm.Choices
+	if err := json.NewDecoder(response.Body).Decode(&choicesList); err != nil {
+		return llm.Message{}, fmt.Errorf("%w: %w", DecodeLLMResponseErr, err)
 	}
-	choices := choicesList.Choices
-
-	if 0 == len(choices) {
-		return llm.Message{}, emptyLLMResponseErr
+	if 0 == len(choicesList.Choices) {
+		return llm.Message{}, EmptyLLMResponseErr
 	}
 
-	return choices[0].Message, nil
+	return choicesList.Choices[0].Message, nil
 }
 
-func (a *Agent) toolDefinitions() []map[string]any {
-	definitions := make([]map[string]any, 0, len(t.Tools))
+type noCopy struct{}
 
-	for _, tool := range t.Tools {
-		definitions = append(definitions, map[string]any{
-			"type": "function",
-			"function": map[string]any{
-				"name":        tool.Name(),
-				"description": tool.Description(),
-				"parameters":  tool.Parameters(),
-			},
-		})
-	}
-
-	return definitions
-}
+func (*noCopy) Lock()   {}
+func (*noCopy) Unlock() {}
